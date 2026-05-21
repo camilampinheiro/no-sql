@@ -1,0 +1,14 @@
+com/nosql/chat/model/ConversaUsuario.class
+com/nosql/chat/repository/CassandraConnection.class
+com/nosql/chat/service/ChatService.class
+com/nosql/chat/repository/CqlLogger.class
+com/nosql/chat/api/ApiHandler.class
+com/nosql/chat/model/Conversa.class
+com/nosql/chat/App.class
+com/nosql/chat/repository/UsuarioRepository.class
+com/nosql/chat/repository/MensagemRepository.class
+com/nosql/chat/model/Mensagem.class
+com/nosql/chat/repository/ConversaRepository.class
+com/nosql/chat/model/Usuario.class
+com/nosql/chat/repository/ParticipanteRepository.class
+com/nosql/chat/model/Participante.class

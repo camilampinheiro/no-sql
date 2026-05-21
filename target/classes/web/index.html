@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chat Cassandra</title>
+  <style>
+    :root {
+      --azul: #1d9bf0;
+      --verde: #12b76a;
+      --fundo: #eef4f8;
+      --texto: #101828;
+      --muted: #667085;
+      --borda: #d0d5dd;
+      --card: #ffffff;
+      --erro: #b42318;
+      --terminal: #111827;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--texto); background: var(--fundo); }
+    .app { min-height: 100vh; display: grid; grid-template-columns: 250px minmax(0, 1fr); }
+    aside.nav { background: #fff; border-right: 1px solid var(--borda); padding: 24px 18px; position: sticky; top: 0; height: 100vh; }
+    .brand { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 900; margin-bottom: 26px; }
+    .logo { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 8px; background: var(--azul); color: #fff; }
+    nav button { width: 100%; border: 0; background: transparent; text-align: left; padding: 12px 14px; border-radius: 8px; font-weight: 800; cursor: pointer; color: #344054; margin-bottom: 8px; }
+    nav button.active, nav button:hover { background: #e8f4fd; color: #0f6fb3; }
+    main { padding: 26px; display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 22px; align-items: start; }
+    h1 { margin: 0; font-size: 30px; line-height: 1.1; }
+    .sub { color: var(--muted); margin: 8px 0 18px; }
+    .view { display: none; }
+    .view.active { display: block; }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
+    .panel, .item { background: var(--card); border: 1px solid var(--borda); border-radius: 8px; padding: 16px; box-shadow: 0 12px 30px rgba(16, 24, 40, .05); }
+    .panel h2 { margin: 0 0 12px; font-size: 17px; }
+    label { display: block; font-size: 13px; font-weight: 800; color: #344054; margin: 10px 0 6px; }
+    input, textarea, select { width: 100%; border: 1px solid var(--borda); border-radius: 8px; min-height: 42px; padding: 10px 12px; font: inherit; background: #fff; }
+    textarea { min-height: 88px; resize: vertical; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+    button.primary, button.secondary, button.danger { border: 0; border-radius: 8px; min-height: 40px; padding: 0 14px; cursor: pointer; font-weight: 900; }
+    button.primary { background: var(--azul); color: white; }
+    button.secondary { background: #e8f4fd; color: #0f6fb3; }
+    button.danger { background: #fee4e2; color: var(--erro); }
+    .list { display: grid; gap: 12px; }
+    .item header { display: flex; justify-content: space-between; gap: 10px; align-items: start; margin-bottom: 8px; }
+    .meta { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+    .badge { display: inline-flex; border-radius: 999px; padding: 3px 8px; background: #ecfdf3; color: #067647; font-size: 12px; font-weight: 900; white-space: nowrap; }
+    .message { border-left: 4px solid var(--azul); }
+    .empty { border: 1px dashed var(--borda); border-radius: 8px; padding: 18px; color: var(--muted); background: #fff; }
+    .log-panel { background: var(--terminal); color: #e6f4ff; border-radius: 8px; padding: 16px; position: sticky; top: 24px; max-height: calc(100vh - 48px); display: flex; flex-direction: column; }
+    .log-panel h2 { color: #fff; margin: 0 0 12px; font-size: 17px; }
+    .terminal { overflow: auto; display: grid; gap: 10px; font-family: "SFMono-Regular", Consolas, monospace; font-size: 12px; line-height: 1.45; }
+    .terminal div { border-bottom: 1px solid rgba(255,255,255,.08); padding-bottom: 8px; overflow-wrap: anywhere; }
+    .toast { position: fixed; right: 20px; bottom: 20px; display: none; color: white; background: #067647; padding: 12px 14px; border-radius: 8px; min-width: 260px; max-width: calc(100vw - 40px); box-shadow: 0 18px 44px rgba(16, 24, 40, .24); }
+    .toast.error { background: var(--erro); }
+    @media (max-width: 1080px) {
+      .app { grid-template-columns: 1fr; }
+      aside.nav { height: auto; position: static; border-right: 0; border-bottom: 1px solid var(--borda); }
+      nav { display: flex; flex-wrap: wrap; gap: 8px; }
+      nav button { width: auto; margin: 0; }
+      main { grid-template-columns: 1fr; padding: 18px; }
+      .log-panel { position: static; max-height: 420px; }
+    }
+    @media (max-width: 720px) { .grid { grid-template-columns: 1fr; } h1 { font-size: 24px; } }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="nav">
+      <div class="brand"><div class="logo">C</div><span>Chat Cassandra</span></div>
+      <nav>
+        <button class="active" data-view="usuarios">Usuários</button>
+        <button data-view="conversas">Conversas</button>
+        <button data-view="participantes">Participantes</button>
+        <button data-view="mensagens">Mensagens</button>
+      </nav>
+    </aside>
+
+    <main>
+      <div>
+        <h1>Chat em Tempo Real com Apache Cassandra</h1>
+        <p class="sub">CRUD acadêmico mostrando mensagens por conversa, conversas por usuário e CQL em tempo real.</p>
+
+        <section id="usuarios" class="view active">
+          <div class="grid">
+            <div class="panel">
+              <h2>Criar usuário</h2>
+              <label>Username</label><input id="uUsername" placeholder="ana.chat">
+              <label>Nome completo</label><input id="uNome" placeholder="Ana Martins">
+              <label>Email</label><input id="uEmail" placeholder="ana@email.com">
+              <label>Status</label><input id="uStatus" placeholder="online">
+              <div class="actions"><button class="primary" onclick="criarUsuario()">Criar</button></div>
+            </div>
+            <div class="panel">
+              <h2>Atualizar usuário</h2>
+              <label>Usuário</label><select id="uSelect"></select>
+              <label>Novo nome</label><input id="uNovoNome">
+              <label>Novo status</label><input id="uNovoStatus" placeholder="ocupado, online, estudando...">
+              <div class="actions">
+                <button class="primary" onclick="atualizarUsuario()">Atualizar</button>
+                <button class="danger" onclick="deletarUsuario()">Deletar</button>
+              </div>
+            </div>
+          </div>
+          <div class="panel"><h2>Usuários</h2><div id="listaUsuarios" class="list"></div></div>
+        </section>
+
+        <section id="conversas" class="view">
+          <div class="grid">
+            <div class="panel">
+              <h2>Criar conversa</h2>
+              <label>Título</label><input id="cTitulo" placeholder="Grupo NoSQL">
+              <label>Tipo</label><select id="cTipo"><option value="grupo">grupo</option><option value="direta">direta</option></select>
+              <label>Participantes iniciais</label><select id="cParticipantes" multiple size="5"></select>
+              <div class="actions"><button class="primary" onclick="criarConversa()">Criar conversa</button></div>
+            </div>
+            <div class="panel">
+              <h2>Conversas por usuário</h2>
+              <label>Usuário</label><select id="cUsuarioLista"></select>
+              <label>Novo título da conversa selecionada</label><input id="cNovoTitulo">
+              <div class="actions">
+                <button class="secondary" onclick="listarConversasUsuario()">Listar</button>
+                <button class="primary" onclick="atualizarConversa()">Renomear conversa</button>
+                <button class="danger" onclick="deletarConversa()">Deletar conversa</button>
+              </div>
+            </div>
+          </div>
+          <div class="panel"><h2>Conversas</h2><div id="listaConversas" class="list"></div></div>
+        </section>
+
+        <section id="participantes" class="view">
+          <div class="grid">
+            <div class="panel">
+              <h2>Adicionar participante</h2>
+              <label>Conversa</label><select id="pConversa"></select>
+              <label>Usuário</label><select id="pUsuario"></select>
+              <div class="actions"><button class="primary" onclick="adicionarParticipante()">Adicionar</button></div>
+            </div>
+            <div class="panel">
+              <h2>Listar participantes</h2>
+              <label>Conversa</label><select id="pConversaLista"></select>
+              <div class="actions"><button class="secondary" onclick="listarParticipantes()">Listar</button></div>
+            </div>
+          </div>
+          <div class="panel"><h2>Participantes da conversa</h2><div id="listaParticipantes" class="list"></div></div>
+        </section>
+
+        <section id="mensagens" class="view">
+          <div class="grid">
+            <div class="panel">
+              <h2>Enviar mensagem</h2>
+              <label>Conversa</label><select id="mConversa"></select>
+              <label>Autor</label><select id="mAutor"></select>
+              <label>Mensagem</label><textarea id="mConteudo" placeholder="Digite uma mensagem..."></textarea>
+              <div class="actions"><button class="primary" onclick="enviarMensagem()">Enviar</button><button class="secondary" onclick="listarMensagens()">Atualizar mensagens</button></div>
+            </div>
+            <div class="panel">
+              <h2>Editar mensagem selecionada</h2>
+              <label>Conversa</label><select id="mConversaEditar"></select>
+              <label>ID da mensagem</label><input id="mMensagemId" placeholder="cole ou clique em uma mensagem">
+              <label>Novo conteúdo</label><textarea id="mNovoConteudo"></textarea>
+              <div class="actions"><button class="primary" onclick="editarMensagem()">Editar</button><button class="danger" onclick="deletarMensagem()">Deletar</button></div>
+            </div>
+          </div>
+          <div class="panel"><h2>Mensagens recentes</h2><div id="listaMensagens" class="list"></div></div>
+        </section>
+      </div>
+
+      <aside class="log-panel">
+        <h2>Console CQL em tempo real</h2>
+        <div id="logs" class="terminal"></div>
+      </aside>
+    </main>
+  </div>
+  <div id="toast" class="toast"></div>
+
+  <script>
+    let usuarios = [];
+    let conversas = [];
+    let conversaSelecionada = '';
+    const api = (path, options = {}) => fetch(path, { headers: { 'Content-Type': 'application/json' }, ...options })
+      .then(async response => {
+        const text = await response.text();
+        const data = text ? JSON.parse(text) : {};
+        if (!response.ok) throw new Error(data.erro || 'Erro na requisição');
+        return data;
+      });
+
+    document.querySelectorAll('nav button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.view).classList.add('active');
+      });
+    });
+
+    function usuarioOption(u) { return `<option value="${u.userId}">${escapeHtml(u.username)} - ${escapeHtml(u.nomeCompleto)}</option>`; }
+    function conversaOption(c) { return `<option value="${c.conversaId}">${escapeHtml(c.titulo)} (${escapeHtml(c.tipo)})</option>`; }
+
+    function atualizarSelects() {
+      const usuariosHtml = usuarios.map(usuarioOption).join('') || '<option value="">Nenhum usuário</option>';
+      ['uSelect','cUsuarioLista','pUsuario','mAutor'].forEach(id => document.getElementById(id).innerHTML = usuariosHtml);
+      document.getElementById('cParticipantes').innerHTML = usuarios.map(usuarioOption).join('');
+      const conversasHtml = conversas.map(conversaOption).join('') || '<option value="">Nenhuma conversa</option>';
+      ['pConversa','pConversaLista','mConversa','mConversaEditar'].forEach(id => document.getElementById(id).innerHTML = conversasHtml);
+    }
+
+    async function carregarUsuarios() {
+      usuarios = await api('/api/usuarios');
+      atualizarSelects();
+      document.getElementById('listaUsuarios').innerHTML = usuarios.length ? usuarios.map(u => `
+        <article class="item"><header><strong>@${escapeHtml(u.username)}</strong><span class="badge">${escapeHtml(u.status)}</span></header>
+        <div>${escapeHtml(u.nomeCompleto)} · ${escapeHtml(u.email)}</div><div class="meta">ID: ${u.userId}<br>Criado em: ${formatarData(u.dataCriacao)}</div></article>`).join('') : vazio('Nenhum usuário cadastrado.');
+    }
+
+    async function carregarConversas() {
+      conversas = await api('/api/conversas');
+      atualizarSelects();
+      renderConversas(conversas);
+    }
+
+    function renderConversas(lista) {
+      document.getElementById('listaConversas').innerHTML = lista.length ? lista.map(c => `
+        <article class="item" onclick="selecionarConversa('${c.conversaId}')"><header><strong>${escapeHtml(c.titulo)}</strong><span class="badge">${escapeHtml(c.tipo)}</span></header>
+        <div class="meta">ID: ${c.conversaId}<br>Criada em: ${formatarData(c.dataCriacao || c.dataUltimaMensagem)}<br>${escapeHtml(c.ultimaMensagem || '')}</div></article>`).join('') : vazio('Nenhuma conversa encontrada.');
+    }
+
+    function selecionarConversa(id) {
+      conversaSelecionada = id;
+      ['pConversa','pConversaLista','mConversa','mConversaEditar'].forEach(sel => document.getElementById(sel).value = id);
+      listarMensagens();
+    }
+
+    async function criarUsuario() {
+      await executar(async () => {
+        await api('/api/usuarios', { method: 'POST', body: JSON.stringify({ username: val('uUsername'), nomeCompleto: val('uNome'), email: val('uEmail'), status: val('uStatus') }) });
+        limpar('uUsername','uNome','uEmail','uStatus');
+        await carregarUsuarios();
+      }, 'Usuário criado.');
+    }
+
+    async function atualizarUsuario() {
+      await executar(async () => {
+        await api(`/api/usuarios/${val('uSelect')}`, { method: 'PUT', body: JSON.stringify({ nomeCompleto: val('uNovoNome'), status: val('uNovoStatus') }) });
+        limpar('uNovoNome','uNovoStatus');
+        await carregarUsuarios();
+      }, 'Usuário atualizado.');
+    }
+
+    async function deletarUsuario() {
+      if (!confirm('Deletar este usuário?')) return;
+      await executar(async () => { await api(`/api/usuarios/${val('uSelect')}`, { method: 'DELETE' }); await carregarUsuarios(); }, 'Usuário deletado.');
+    }
+
+    async function criarConversa() {
+      const ids = Array.from(document.getElementById('cParticipantes').selectedOptions).map(o => o.value);
+      await executar(async () => {
+        await api('/api/conversas', { method: 'POST', body: JSON.stringify({ titulo: val('cTitulo'), tipo: val('cTipo'), participantes: ids }) });
+        limpar('cTitulo');
+        await carregarConversas();
+      }, 'Conversa criada.');
+    }
+
+    async function listarConversasUsuario() {
+      const lista = await api(`/api/usuarios/${val('cUsuarioLista')}/conversas`);
+      renderConversas(lista);
+      await carregarLogs();
+    }
+
+    async function atualizarConversa() {
+      const id = conversaSelecionada || val('mConversa');
+      await executar(async () => { await api(`/api/conversas/${id}`, { method: 'PUT', body: JSON.stringify({ titulo: val('cNovoTitulo') }) }); await carregarConversas(); }, 'Conversa renomeada.');
+    }
+
+    async function deletarConversa() {
+      const id = conversaSelecionada || val('mConversa');
+      if (!confirm('Deletar esta conversa?')) return;
+      await executar(async () => { await api(`/api/conversas/${id}`, { method: 'DELETE' }); await carregarConversas(); }, 'Conversa deletada.');
+    }
+
+    async function adicionarParticipante() {
+      await executar(async () => { await api('/api/participantes', { method: 'POST', body: JSON.stringify({ conversaId: val('pConversa'), userId: val('pUsuario') }) }); await listarParticipantes(); }, 'Participante adicionado.');
+    }
+
+    async function listarParticipantes() {
+      const lista = await api(`/api/participantes/${val('pConversaLista')}`);
+      document.getElementById('listaParticipantes').innerHTML = lista.length ? lista.map(p => `
+        <article class="item"><header><strong>@${escapeHtml(p.username)}</strong><span class="badge">participante</span></header>
+        <div class="meta">Conversa: ${p.conversaId}<br>Usuário: ${p.userId}<br>Entrada: ${formatarData(p.dataEntrada)}<br>Última leitura: ${formatarData(p.ultimaLeitura)}</div>
+        <div class="actions"><button class="danger" onclick="removerParticipante('${p.conversaId}','${p.userId}')">Remover</button></div></article>`).join('') : vazio('Nenhum participante.');
+      await carregarLogs();
+    }
+
+    async function removerParticipante(conversaId, userId) {
+      await executar(async () => { await api(`/api/participantes/${conversaId}/${userId}`, { method: 'DELETE' }); await listarParticipantes(); }, 'Participante removido.');
+    }
+
+    async function enviarMensagem() {
+      await executar(async () => {
+        await api('/api/mensagens', { method: 'POST', body: JSON.stringify({ conversaId: val('mConversa'), autorId: val('mAutor'), conteudo: val('mConteudo') }) });
+        limpar('mConteudo');
+        await listarMensagens();
+        await carregarConversas();
+      }, 'Mensagem enviada.');
+    }
+
+    async function listarMensagens() {
+      const conversaId = val('mConversa') || conversaSelecionada;
+      if (!conversaId) return;
+      const lista = await api(`/api/mensagens/${conversaId}`);
+      document.getElementById('listaMensagens').innerHTML = lista.length ? lista.map(m => `
+        <article class="item message" onclick="selecionarMensagem('${m.conversaId}','${m.mensagemId}')"><header><strong>@${escapeHtml(m.autorUsername)}</strong><span class="badge">${m.lidaPorCount} leituras</span></header>
+        <p>${escapeHtml(m.conteudo)} ${m.editada ? '<span class="meta">(editada)</span>' : ''}</p>
+        <div class="meta">Conversa: ${m.conversaId}<br>Mensagem: ${m.mensagemId}<br>Autor: ${m.autorId}<br>Enviada em: ${formatarData(m.dataEnvio)}</div>
+        <div class="actions"><button class="secondary" onclick="event.stopPropagation(); marcarLida('${m.conversaId}','${m.mensagemId}')">Marcar como lida</button></div></article>`).join('') : vazio('Nenhuma mensagem nessa conversa.');
+      await carregarLogs();
+    }
+
+    function selecionarMensagem(conversaId, mensagemId) {
+      document.getElementById('mConversaEditar').value = conversaId;
+      document.getElementById('mMensagemId').value = mensagemId;
+    }
+
+    async function editarMensagem() {
+      await executar(async () => { await api(`/api/mensagens/${val('mConversaEditar')}/${val('mMensagemId')}`, { method: 'PUT', body: JSON.stringify({ conteudo: val('mNovoConteudo') }) }); limpar('mNovoConteudo'); await listarMensagens(); }, 'Mensagem editada.');
+    }
+
+    async function deletarMensagem() {
+      await executar(async () => { await api(`/api/mensagens/${val('mConversaEditar')}/${val('mMensagemId')}`, { method: 'DELETE' }); limpar('mMensagemId','mNovoConteudo'); await listarMensagens(); }, 'Mensagem deletada.');
+    }
+
+    async function marcarLida(conversaId, mensagemId) {
+      await executar(async () => { await api(`/api/mensagens/${conversaId}/${mensagemId}/lida`, { method: 'PUT', body: JSON.stringify({ userId: val('mAutor') }) }); await listarMensagens(); }, 'Mensagem marcada como lida.');
+    }
+
+    async function carregarLogs() {
+      const data = await api('/api/logs');
+      document.getElementById('logs').innerHTML = data.logs.length ? data.logs.map(l => `<div>${escapeHtml(l)}</div>`).join('') : '<div>Aguardando comandos CQL...</div>';
+    }
+
+    async function carregarTudo() {
+      await carregarUsuarios();
+      await carregarConversas();
+      await carregarLogs();
+    }
+
+    async function executar(fn, mensagem) {
+      try { await fn(); toast(mensagem, 'ok'); await carregarLogs(); } catch (err) { toast(err.message, 'error'); }
+    }
+
+    function val(id) { return document.getElementById(id).value.trim(); }
+    function limpar(...ids) { ids.forEach(id => document.getElementById(id).value = ''); }
+    function vazio(msg) { return `<div class="empty">${msg}</div>`; }
+    function formatarData(data) { return data && data !== 'null' ? new Date(data).toLocaleString('pt-BR') : ''; }
+    function escapeHtml(text) { return String(text ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch])); }
+    function toast(msg, tipo) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = `toast ${tipo === 'error' ? 'error' : ''}`;
+      el.style.display = 'block';
+      setTimeout(() => el.style.display = 'none', 3600);
+    }
+
+    carregarTudo();
+    setInterval(carregarLogs, 2500);
+  </script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+/Users/camilamartins/Documents/no-sql/src/main/java/com/nosql/chat/App.java
+/Users/camilamartins/Documents/no-sql/src/main/java/com/nosql/chat/api/ApiHandler.java
+/Users/camilamartins/Documents/no-sql/src/main/java/com/nosql/chat/model/Conversa.java
+/Users/camilamartins/Documents/no-sql/src/main/java/com/nosql/chat/model/ConversaUsuario.java
+/Users/camilamartins/Documents/no-sql/src/main/java/com/nosql/chat/model/Mensagem.java
+/Users/camilamartins/Documents/no-sql/src/main/java/com/nosql/chat/model/Participante.java
+/Users/camilamartins/Documents/no-sql/src/main/java/com/nosql/chat/model/Usuario.java
+/Users/camilamartins/Documents/no-sql/src/main/java/com/nosql/chat/repository/CassandraConnection.java
+/Users/camilamartins/Documents/no-sql/src/main/java/com/nosql/chat/repository/ConversaRepository.java
+/Users/camilamartins/Documents/no-sql/src/main/java/com/nosql/chat/repository/CqlLogger.java
+/Users/camilamartins/Documents/no-sql/src/main/java/com/nosql/chat/repository/MensagemRepository.java
+/Users/camilamartins/Documents/no-sql/src/main/java/com/nosql/chat/repository/ParticipanteRepository.java
+/Users/camilamartins/Documents/no-sql/src/main/java/com/nosql/chat/repository/UsuarioRepository.java
+/Users/camilamartins/Documents/no-sql/src/main/java/com/nosql/chat/service/ChatService.java
